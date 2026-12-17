@@ -266,10 +266,13 @@ table.t{width:100%;border-collapse:collapse;font-size:13.5px;background:#fff}
 #assTela .cab{padding:16px 20px;display:flex;align-items:center;gap:12px;background:linear-gradient(90deg,#0c4a6e,#0369a1);color:#fff}
 #assTela .cab h2{margin:0;font-size:18px;flex:1}
 #assTela .cab p{margin:2px 0 0;font-size:13px;color:#cdeefd}
-#assTela .area{flex:1;padding:18px;display:flex}
-#assTela canvas{flex:1;width:100%;height:100%;background:#fff;border-radius:18px;border:2px solid #bfe3f5;touch-action:none;cursor:crosshair;
+#assTela{height:100dvh}
+#assTela .cab,#assTela .rod{flex:none}
+/* o quadro ocupa só o espaço que sobra: os botões ficam sempre visíveis */
+#assTela .area{flex:1 1 0;min-height:0;position:relative}
+#assTela canvas{position:absolute;top:18px;left:18px;width:calc(100% - 36px);height:calc(100% - 36px);background:#fff;border-radius:18px;border:2px solid #bfe3f5;touch-action:none;cursor:crosshair;
   background-image:linear-gradient(transparent calc(100% - 70px),#d6e9f5 calc(100% - 70px),#d6e9f5 calc(100% - 68px),transparent calc(100% - 68px))}
-#assTela .rod{padding:0 18px 18px;display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+#assTela .rod{padding:0 18px calc(18px + env(safe-area-inset-bottom));display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
 #assTela .dica{margin-right:auto;align-self:center;font-size:13px;color:var(--suave)}
 
 .toast-pilha{position:fixed;right:20px;bottom:20px;z-index:200;display:flex;flex-direction:column;gap:10px}
@@ -428,7 +431,7 @@ const CONFIG = {
   SCHEMA: 'agua',
   DOMINIO_LOGIN: 'estoque.local'
 };
-const APP_VERSAO = '202612171544';
+const APP_VERSAO = '202612171552';
 const CAPACIDADE_REF = 100; // referência visual do nível (barra), não é limite
 
 /* ---------- utilidades ---------- */
