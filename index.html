@@ -210,7 +210,7 @@ table.t{width:100%;border-collapse:collapse;font-size:13.5px;background:#fff}
 .t tr.estornada td{color:#8aa0ad;text-decoration:line-through}
 .t tr.estornada td.nolt,.t tr.estornada td .selo{text-decoration:none}
 .tipo{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:12.5px;padding:3px 10px;border-radius:999px}
-.tipo.entrada{background:#d1fae5;color:#047857}.tipo.saida{background:#e0f2fe;color:#0369a1}.tipo.estorno{background:#fef3c7;color:#b45309}
+.tipo.entrada{background:#d1fae5;color:#047857}.tipo.saida{background:#e0f2fe;color:#0369a1}.tipo.estorno{background:#fef3c7;color:#b45309}.tipo.inicial{background:#ede9fe;color:#6d28d9}
 .filtros{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:14px}
 .filtros .f{grid-column:auto;min-width:150px}
 .filtros .f input,.filtros .f select{padding:9px 11px}
@@ -431,7 +431,7 @@ const CONFIG = {
   SCHEMA: 'agua',
   DOMINIO_LOGIN: 'estoque.local'
 };
-const APP_VERSAO = '202612171552';
+const APP_VERSAO = '202612171604';
 const CAPACIDADE_REF = 100; // referência visual do nível (barra), não é limite
 
 /* ---------- utilidades ---------- */
@@ -751,10 +751,11 @@ function atualizarLateral() {
   $('#latNivel').style.width = Math.min(100, S.estoque / CAPACIDADE_REF * 100) + '%';
 }
 function selTipo(m) {
-  const t = {entrada:'Entrada', saida:'Saída', estorno:'Estorno'}[m.tipo];
-  return `<span class="tipo ${m.tipo}">${t}</span>`;
+  return `<span class="tipo ${m.tipo}">${NOME_TIPO[m.tipo]}</span>`;
 }
+const NOME_TIPO = {entrada:'Entrada', saida:'Saída', estorno:'Estorno', inicial:'Estoque inicial'};
 function descMov(m) {
+  if (m.tipo === 'inicial') return `Estoque existente cadastrado · ${esc(m.observacao)}`;
   if (m.tipo === 'entrada') return `${esc(m.fornecedor)} · entregue por ${esc(m.entregador)}`;
   if (m.tipo === 'saida') return `${esc(m.setor_nome)} · retirado por ${esc(m.retirante)}`;
   return `Estorno do nº ${m.estorno_de} · ${esc(m.justificativa)}`;
@@ -812,7 +813,7 @@ const RENDER = {};
 /* ---------- PAINEL ---------- */
 function blocoAlerta() {
   const s = situacaoEstoque();
-  if (s.cls === 'critico') return `<div class="alerta critico">${ico('alerta')}<div><b>ALERTA CRÍTICO: estoque zerado.</b><br>Não há água disponível para distribuição. Solicite reposição ao fornecedor imediatamente.</div></div>`;
+  if (s.cls === 'critico') return `<div class="alerta critico">${ico('alerta')}<div><b>ALERTA CRÍTICO: estoque zerado.</b><br>Não há água disponível para distribuição. Solicite reposição ao fornecedor imediatamente.${!S.movs.length ? `<br>Já tem água guardada de antes do sistema? <a href="#estoque" style="color:inherit;font-weight:700">Cadastre o estoque atual na tela Estoque →</a>` : ''}</div></div>`;
   if (s.cls === 'baixo') return `<div class="alerta baixo">${ico('alerta')}<div><b>Estoque baixo: ${fmtN(S.estoque)} unidade${S.estoque === 1 ? '' : 's'} disponíve${S.estoque === 1 ? 'l' : 'is'}.</b><br>Está no limite de ${S.cfg.limite_alerta} unidades ou abaixo. Programe a reposição com o fornecedor.</div></div>`;
   return '';
 }
@@ -1081,11 +1082,16 @@ RENDER.estoque = c => {
   c.innerHTML = `${blocoAlerta() || `<div class="alerta normal">${ico('ok')}<div><b>Situação normal.</b> Estoque acima de ${S.cfg.limite_alerta} unidades.</div></div>`}
   <div class="grade g-21">
     <div class="cartao"><h3>Quantidade disponível</h3>
-      <div class="tanque ${s.cls}"><div class="tanque-copo"><div class="liq" style="height:${Math.max(nivel, S.estoque > 0 ? 6 : 0)}%"></div></div>
+      <div class="tanque ${s.cls}"><div class="tanque-copo"><div class="liq" style="height:${Math.max(nivel, S.estoque > 0 ? 6 : 0)}%;${S.estoque > 0 ? '' : 'display:none'}"></div></div>
         <div><div class="num-grande">${fmtN(S.estoque)}</div><div style="color:var(--suave);margin:6px 0 10px">unidades de água mineral</div><span class="selo ${s.cls}">${s.txt}</span>
         <div style="margin-top:14px;font-size:13.5px;color:var(--suave)">Alerta: até ${S.cfg.limite_alerta} unid. = baixo · 0 = crítico</div></div></div>
+      <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--linha);display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+        <button class="btn ${S.movs.length ? '' : 'prim'}" id="btnInicial">${ico('mais')} Cadastrar estoque atual</button>
+        <span style="font-size:13px;color:var(--suave);flex:1;min-width:200px">Para lançar a água que já estava guardada antes do sistema. Não gera cobrança do fornecedor. Pede o PIN de administrador.</span>
+      </div>
     </div>
     <div class="cartao"><h3>Resumo</h3><div class="comp">
+      ${efetivas('inicial').length ? `<div style="grid-column:span 2"><small>Estoque inicial cadastrado</small><b style="color:#6d28d9">${fmtN(somaQ(efetivas('inicial')))}</b></div>` : ''}
       <div><small>Total de entradas</small><b style="color:#047857">${fmtN(somaQ(ent))}</b></div>
       <div><small>Total de saídas</small><b style="color:#0369a1">${fmtN(somaQ(sai))}</b></div>
       <div><small>Saldo atual</small><b>${fmtN(S.estoque)}</b></div>
@@ -1109,11 +1115,36 @@ RENDER.estoque = c => {
     {label:'Limite de alerta', data: dias.map(() => S.cfg.limite_alerta), borderColor:'#f59e0b', borderDash:[6,6], borderWidth:2, pointRadius:0, fill:false}]},
     options:{...optsBarras, interaction:{mode:'index', intersect:false}}});
   ligarFiltrosMov('est', $('#tabEst'));
+  $('#btnInicial').onclick = cadastrarEstoqueInicial;
 };
+async function cadastrarEstoqueInicial() {
+  const ja = efetivas('inicial');
+  const d = await modal({titulo: `${ico('estoque')} Cadastrar estoque atual`,
+    corpo: `${ja.length ? `<div class="alerta baixo">${ico('alerta')}<div>Já foi cadastrado estoque inicial de <b>${fmtN(somaQ(ja))} unidades</b>. Este novo lançamento vai <b>somar</b> ao estoque atual (${fmtN(S.estoque)}).</div></div>` : ''}
+      <p style="margin-top:0;color:var(--suave)">Conte os galões que já estão guardados e informe a quantidade. Eles entram no estoque <b>sem gerar valor a pagar</b> ao fornecedor. O registro fica no histórico e pode ser estornado se houver erro.</p>
+      <div class="form">
+        <div class="f s6"><label>Quantidade em estoque <em>*</em></label><input id="eiQtd" type="number" min="1" step="1" inputmode="numeric" placeholder="0"></div>
+        <div class="f s6"><label>Data da contagem <em>*</em></label><input id="eiData" type="date" value="${hoje()}" max="${hoje()}"></div>
+        <div class="f s12"><label>Observações</label><input id="eiObs" placeholder="Ex.: contagem feita por Jean no almoxarifado"></div>
+      </div>`,
+    botoes: [{txt:'Cancelar'}, {txt:'Continuar', cls:'prim', acao: f => {
+      const q = parseInt($('#eiQtd', f).value), data = $('#eiData', f).value;
+      if (!(q > 0)) { toast('Informe a quantidade (maior que zero).', 'erro'); return false; }
+      if (!data) { toast('Informe a data da contagem.', 'erro'); return false; }
+      return {q, data, obs: $('#eiObs', f).value.trim()};
+    }}]});
+  if (!d) return;
+  try {
+    const id = await comPin(pin => rpc('registrar_estoque_inicial', {p_quantidade: d.q, p_data: d.data, p_obs: d.obs, p_usuario: S.usuario, p_pin: pin}));
+    if (id === undefined) return;
+    toast(`Estoque inicial de ${fmtN(d.q)} unidades cadastrado (nº ${id}).`, 'ok');
+    await recarregar();
+  } catch (e) { toast(msgErro(e), 'erro'); }
+}
 function filtrosMov(p) {
   return `<div class="filtros">
     <div class="f"><label>Buscar</label><input id="${p}Busca" placeholder="Setor, pessoa, fornecedor, nº" value="${esc(buscaInicial)}"></div>
-    <div class="f"><label>Tipo</label><select id="${p}Tipo"><option value="">Todos</option><option value="entrada">Entradas</option><option value="saida">Saídas</option><option value="estorno">Estornos</option></select></div>
+    <div class="f"><label>Tipo</label><select id="${p}Tipo"><option value="">Todos</option><option value="entrada">Entradas</option><option value="saida">Saídas</option><option value="estorno">Estornos</option><option value="inicial">Estoque inicial</option></select></div>
     <div class="f"><label>De</label><input type="date" id="${p}De"></div>
     <div class="f"><label>Até</label><input type="date" id="${p}Ate"></div>
   </div>`;
@@ -1144,6 +1175,7 @@ async function verMovimento(id) {
   const PAPEL = {entregador:'Entregador', recebedor:'Colaborador recebedor', retirante:'Quem retirou', responsavel:'Responsável do setor'};
   const campos = m.tipo === 'entrada' ? [['Fornecedor', m.fornecedor], ['Entregador', m.entregador], ['Recebido por', m.recebedor], ['Quantidade', fmtN(m.quantidade)], ['Valor unitário', fmtR(m.valor_unitario)], ['Valor total', fmtR(m.valor_total)], ['Financeiro', fin ? fin.situacao.toUpperCase() + (fin.data_pagamento ? ' em ' + fmtD(fin.data_pagamento) : '') : '—']]
     : m.tipo === 'saida' ? [['Setor', `${m.setor_nome} (${m.setor_codigo})`], ['Retirado por', m.retirante], ['Responsável do setor', m.responsavel_setor], ['Quantidade', fmtN(m.quantidade)]]
+    : m.tipo === 'inicial' ? [['Quantidade', '+' + fmtN(m.quantidade) + ' no estoque'], ['Origem', 'Água que já estava em estoque (sem cobrança)']]
     : [['Estorno do movimento', 'nº ' + m.estorno_de], ['Quantidade', (m.sinal > 0 ? '+' : '−') + fmtN(m.quantidade) + ' no estoque'], ['Justificativa', m.justificativa]];
   const podeEstornar = m.tipo !== 'estorno' && !m.estornado && !(fin && fin.situacao === 'pago');
   modal({titulo: `${selTipo(m)} Movimentação nº ${m.id}`, largo: true,
@@ -1360,7 +1392,7 @@ function montarRelatorio(tipo, F) {
     r = {colunas:['Mês','Recebido','Distribuído','Saldo do mês','Valor recebido'], linhas: ms, resumo: [['Meses', ms.length]],
       grafico: {tipo:'barras', rot: ms.map(m => m[0]), val: ms.map(m => m[2])}};
   } else if (tipo === 'assinaturas') {
-    const l = noPer.filter(m => m.tipo !== 'estorno');
+    const l = noPer.filter(m => m.tipo === 'entrada' || m.tipo === 'saida');
     r = {colunas:['Nº','Data','Tipo','Assinatura 1','Assinatura 2','Registrado por','Situação'],
       linhas: l.map(m => m.tipo === 'entrada' ? [m.id, `${fmtD(m.data)} ${fmtH(m.hora)}`, 'Entrada', `Entregador: ${m.entregador}`, `Recebedor: ${m.recebedor}`, m.usuario, sitM(m)]
         : [m.id, `${fmtD(m.data)} ${fmtH(m.hora)}`, 'Saída', `Retirou: ${m.retirante}`, `Resp. ${m.setor_nome}: ${m.responsavel_setor}`, m.usuario, sitM(m)]),
@@ -1370,7 +1402,7 @@ function montarRelatorio(tipo, F) {
     let saldo = ord.filter(m => parseD(m.data) < de).reduce((a, m) => a + m.sinal*m.quantidade, 0);
     const linhas = [['', '', 'Saldo anterior', '', '', '', saldo]];
     ord.filter(m => entre(m, de, ate)).forEach(m => { saldo += m.sinal*m.quantidade;
-      linhas.push([m.id, `${fmtD(m.data)} ${fmtH(m.hora)}`, {entrada:'Entrada', saida:'Saída', estorno:'Estorno'}[m.tipo], m.tipo === 'entrada' ? m.fornecedor : m.tipo === 'saida' ? m.setor_nome : 'nº ' + m.estorno_de,
+      linhas.push([m.id, `${fmtD(m.data)} ${fmtH(m.hora)}`, NOME_TIPO[m.tipo], m.tipo === 'entrada' ? m.fornecedor : m.tipo === 'saida' ? m.setor_nome : m.tipo === 'inicial' ? 'Estoque existente' : 'nº ' + m.estorno_de,
         m.sinal > 0 ? m.quantidade : '', m.sinal < 0 ? m.quantidade : '', saldo]); });
     r = {colunas:['Nº','Data','Tipo','Detalhe','Entrada','Saída','Saldo'], linhas, resumo: [['Estoque atual', fmtN(S.estoque)], ['Situação', situacaoEstoque().txt]]};
   } else {
@@ -1486,7 +1518,7 @@ function exportarPDF(r) {
 }
 function comprovantePDF(m, ass, fin) {
   const {jsPDF} = window.jspdf; const doc = new jsPDF({unit:'mm', format:'a4'});
-  const tipo = {entrada:'Comprovante de recebimento', saida:'Comprovante de saída', estorno:'Comprovante de estorno'}[m.tipo];
+  const tipo = {entrada:'Comprovante de recebimento', saida:'Comprovante de saída', estorno:'Comprovante de estorno', inicial:'Comprovante de estoque inicial'}[m.tipo];
   cabecalhoPDF(doc, `${tipo} nº ${m.id}`, m.estornado ? 'MOVIMENTAÇÃO ESTORNADA' : '');
   const linhas = [['Data e horário', `${fmtD(m.data)} às ${fmtH(m.hora)}`], ['Quantidade', `${fmtN(m.quantidade)} unidade(s)`]];
   if (m.tipo === 'entrada') linhas.push(['Fornecedor', m.fornecedor], ['Entregador', m.entregador], ['Recebido por', m.recebedor], ['Valor unitário', fmtR(m.valor_unitario)], ['Valor total', fmtR(m.valor_total)], ['Situação do pagamento', fin ? fin.situacao : '—']);
@@ -1514,13 +1546,14 @@ RENDER.historico = c => {
     $('#histCorpo').innerHTML = `<h3>${ico('pessoas')} Registro de ações <small>últimas 500</small></h3><div id="tabAc"><div class="vazio-grande">Carregando…</div></div>`;
     const {data, error} = await sb.from('historico').select('*').order('em', {ascending:false}).limit(500);
     if (error) { $('#tabAc').innerHTML = `<div class="alerta critico">${esc(msgErro(error))}</div>`; return; }
-    const NOME = {entrada:'Entrada registrada', saida:'Saída registrada', estorno:'Estorno', pagamento:'Pagamento registrado', setor_criado:'Setor criado', setor_alterado:'Setor alterado', preco_alterado:'Preço alterado', pin_criado:'PIN criado', pin_alterado:'PIN alterado'};
+    const NOME = {entrada:'Entrada registrada', saida:'Saída registrada', estorno:'Estorno', pagamento:'Pagamento registrado', setor_criado:'Setor criado', setor_alterado:'Setor alterado', preco_alterado:'Preço alterado', pin_criado:'PIN criado', pin_alterado:'PIN alterado', estoque_inicial:'Estoque inicial cadastrado'};
     const det = h => { const d = h.detalhe || {};
       if (h.acao === 'entrada') return `${fmtN(d.quantidade)} unid. de ${esc(d.fornecedor)} · ${fmtR(d.valor_total)}`;
       if (h.acao === 'saida') return `${fmtN(d.quantidade)} unid. para ${esc(d.setor)} · estoque ficou ${fmtN(d.estoque_depois)}`;
       if (h.acao === 'estorno') return `Estornou nº ${d.estornou} (${esc(d.tipo_original)}) · ${esc(d.justificativa)}`;
       if (h.acao === 'pagamento') return `${(d.lancamentos || []).length} lançamento(s) · ${fmtR(d.valor_total)} em ${fmtD(d.data)}`;
       if (h.acao === 'preco_alterado') return `${fmtR(d.antes)} → ${fmtR(d.depois)}`;
+      if (h.acao === 'estoque_inicial') return `+${fmtN(d.quantidade)} unid. · estoque ${fmtN(d.estoque_antes)} → ${fmtN(d.estoque_depois)}`;
       if (h.acao === 'setor_criado') return `${esc(d.nome)} (${esc(d.codigo)})`;
       if (h.acao === 'setor_alterado') return `${esc(d.antes?.nome)} → ${esc(d.depois?.nome)}${d.antes?.ativo !== d.depois?.ativo ? (d.depois?.ativo ? ' · ativado' : ' · desativado') : ''}`;
       return ''; };
