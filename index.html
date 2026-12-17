@@ -179,10 +179,6 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .f .ajuda{font-size:12px;color:var(--suave)}
 .f .ajuda.erro{color:#b91c1c;font-weight:600}
 
-.passos{display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap}
-.passo{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:12px;background:#fff;border:1.5px solid var(--borda);font-size:13.5px;font-weight:600;color:var(--suave)}
-.passo i{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:12px;background:#e0f2fe;color:var(--profundo-2);font-weight:800}
-.passo.feito{border-color:#6ee7b7;color:#065f46;background:#f0fdf8}.passo.feito i{background:var(--menta);color:#fff}
 
 .assinaturas{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .ass-slot{border:2px dashed #b6dcf0;border-radius:var(--raio);padding:16px;background:#fbfeff;display:flex;flex-direction:column;gap:10px;transition:.2s}
@@ -439,7 +435,7 @@ const CONFIG = {
   SCHEMA: 'agua',
   DOMINIO_LOGIN: 'estoque.local'
 };
-const APP_VERSAO = '202612171612';
+const APP_VERSAO = '202612171637';
 const CAPACIDADE_REF = 100; // referência visual do nível (barra), não é limite
 
 /* ---------- utilidades ---------- */
@@ -962,12 +958,6 @@ RENDER.entrada = c => {
   const ultimoForn = S.movs.find(m => m.tipo === 'entrada')?.fornecedor || '';
   const preco = +S.cfg.preco_unitario;
   c.innerHTML = `
-  <div class="passos" id="passosE">
-    <div class="passo" data-ps="1"><i>1</i>Dados da entrega</div>
-    <div class="passo" data-ps="2"><i>2</i>Assinatura do entregador</div>
-    <div class="passo" data-ps="3"><i>3</i>Assinatura do recebedor</div>
-    <div class="passo" data-ps="4"><i>4</i>Finalizar recebimento</div>
-  </div>
   <div class="cartao"><h3>${ico('caminhao')} Recebimento do fornecedor</h3>
     <form class="form" id="fE" autocomplete="off">
       <div class="f s3"><label>Data do recebimento <em>*</em></label><input type="date" name="data" value="${hoje()}" max="${hoje()}" required></div>
@@ -995,12 +985,9 @@ RENDER.entrada = c => {
     const q = parseInt(f.quantidade.value) || 0;
     f.total.value = fmtR(q * preco);
     const dadosOk = f.data.value && f.hora.value && f.fornecedor.value.trim() && f.entregador.value.trim() && f.recebedor.value.trim() && q > 0;
-    const lista = ass.lista();
     const mesma = f.entregador.value.trim() && norm(f.entregador.value.trim()) === norm(f.recebedor.value.trim());
     const pronto = dadosOk && ass.completas() && !mesma;
     $('#btnFinE').disabled = !pronto;
-    const ps = [dadosOk, !!lista.find(a => a.papel === 'entregador'), !!lista.find(a => a.papel === 'recebedor'), pronto];
-    $$('#passosE .passo').forEach((p, i) => p.classList.toggle('feito', ps[i]));
     $('#msgE').innerHTML = mesma ? '<span style="color:#b91c1c;font-weight:700">Entregador e recebedor precisam ser pessoas diferentes.</span>'
       : pronto ? `Tudo certo: <b>${fmtN(q)} unidades · ${fmtR(q*preco)}</b> serão lançadas no estoque e no financeiro.`
       : !dadosOk ? 'Preencha os campos obrigatórios (*).' : 'Faltam as duas assinaturas para liberar a finalização.';
@@ -1028,12 +1015,6 @@ RENDER.saida = c => {
   const ativos = S.setores.filter(s => s.ativo);
   const sit = situacaoEstoque();
   c.innerHTML = `${S.estoque <= 0 ? blocoAlerta() : ''}
-  <div class="passos" id="passosS">
-    <div class="passo" data-ps="1"><i>1</i>Dados da retirada</div>
-    <div class="passo" data-ps="2"><i>2</i>Assinatura de quem retira</div>
-    <div class="passo" data-ps="3"><i>3</i>Assinatura do responsável</div>
-    <div class="passo" data-ps="4"><i>4</i>Finalizar saída</div>
-  </div>
   <div class="cartao"><h3>${ico('saida')} Distribuição para setor <small>Disponível agora: <span class="selo ${sit.cls}">${fmtN(S.estoque)} unid.</span></small></h3>
     ${!ativos.length ? `<div class="alerta baixo">${ico('alerta')}<div><b>Nenhum setor ativo cadastrado.</b> Cadastre os setores em <a href="#setores">Setores</a> para liberar as saídas.</div></div>` : ''}
     <form class="form" id="fS" autocomplete="off">
@@ -1068,11 +1049,8 @@ RENDER.saida = c => {
     $('#ajQ').textContent = excede ? `Estoque insuficiente: só há ${fmtN(S.estoque)} disponível.` : `Máximo: ${fmtN(S.estoque)}`;
     const dadosOk = f.data.value && f.hora.value && f.setor.value && f.retirante.value.trim() && f.responsavel.value.trim() && q > 0 && !excede;
     const mesma = f.retirante.value.trim() && norm(f.retirante.value.trim()) === norm(f.responsavel.value.trim());
-    const lista = ass.lista();
     const pronto = dadosOk && ass.completas() && !mesma && S.estoque > 0;
     $('#btnFinS').disabled = !pronto;
-    const ps = [dadosOk, !!lista.find(a => a.papel === 'retirante'), !!lista.find(a => a.papel === 'responsavel'), pronto];
-    $$('#passosS .passo').forEach((p, i) => p.classList.toggle('feito', ps[i]));
     const setor = S.setores.find(x => x.id === +f.setor.value);
     $('#msgS').innerHTML = S.estoque <= 0 ? '<span style="color:#b91c1c;font-weight:700">Estoque zerado: não é possível registrar saídas.</span>'
       : excede ? '<span style="color:#b91c1c;font-weight:700">Quantidade maior que o estoque disponível.</span>'
