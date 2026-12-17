@@ -251,6 +251,14 @@ table.t{width:100%;border-collapse:collapse;font-size:13.5px;background:#fff}
 .modal-cab .x{border:0;background:#f0f7fb;border-radius:10px;padding:7px;cursor:pointer}
 .modal-corpo{padding:16px 22px}
 .modal-rodape{padding:0 22px 20px;display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap}
+.quem-lista{display:grid;gap:10px}
+.quem-op{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:14px 16px;border-radius:14px;border:1.5px solid var(--borda);background:#fff;cursor:pointer;transition:.15s}
+.quem-op:hover{border-color:var(--agua);background:#f4fbff}
+.quem-op.sel{border-color:var(--agua);box-shadow:0 0 0 3px rgba(14,165,233,.15)}
+.quem-op .avatar{width:42px;height:42px;font-size:15px;flex:none}
+.quem-op .avatar .i{width:20px;height:20px}
+.quem-op b{display:block;font-size:16px}
+.quem-op small{color:var(--suave);font-size:12.5px}
 .pin-caixas{display:flex;gap:10px;justify-content:center;margin:12px 0}
 .pin-in{width:100%;text-align:center;font-size:30px;letter-spacing:14px;padding:12px;border-radius:14px;border:1.5px solid var(--borda);outline:none;font-weight:800}
 .pin-in:focus{border-color:var(--agua);box-shadow:0 0 0 4px rgba(14,165,233,.15)}
@@ -431,7 +439,7 @@ const CONFIG = {
   SCHEMA: 'agua',
   DOMINIO_LOGIN: 'estoque.local'
 };
-const APP_VERSAO = '202612171604';
+const APP_VERSAO = '202612171612';
 const CAPACIDADE_REF = 100; // referência visual do nível (barra), não é limite
 
 /* ---------- utilidades ---------- */
@@ -542,6 +550,7 @@ function modal({titulo, corpo, botoes = [], largo = false, aoAbrir}) {
       };
       rod.appendChild(el);
     });
+    f._fechar = fechar;
     $('.x', f).onclick = () => fechar(null);
     f.addEventListener('mousedown', e => { if (e.target === f) fechar(null); });
     f.addEventListener('keydown', e => {
@@ -582,7 +591,7 @@ async function carregarDados() {
   if (cfg.error) throw new Error(cfg.error.message);
   S.cfg = cfg.data; S.setores = setores; S.movs = movs; S.fin = fin;
   S.estoque = movs.reduce((a, m) => a + m.sinal * m.quantidade, 0);
-  S.carregado = true;
+  S.carregado = true; S.carregadoEm = Date.now();
   atualizarLateral();
 }
 
@@ -781,14 +790,28 @@ const TELAS = [
   {id:'historico', nome:'Histórico', ico:'historico'},
   {id:'config', nome:'Configurações', ico:'config'}
 ];
+/* Quem pode usar o sistema. telas:null = todas; IPAD fica só com Entrada e Saída. */
+const USUARIOS = [
+  {nome:'Felipe Galvão', telas:null},
+  {nome:'Jean Menezes', telas:null},
+  {nome:'Solange Vilarino', telas:null},
+  {nome:'IPAD', telas:['entrada', 'saida']}
+];
+const perfil = () => USUARIOS.find(u => u.nome === S.usuario);
+const podeVer = id => { const p = perfil(); return !!p && (!p.telas || p.telas.includes(id)); };
 function montarMenu() {
-  $('#menu').innerHTML = TELAS.map(t => (t.sep ? `<div class="sep">${t.sep}</div>` : '') +
+  const lista = TELAS.filter(t => podeVer(t.id));
+  $('#menu').innerHTML = lista.map((t, i) => (t.sep && i > 0 ? `<div class="sep">${t.sep}</div>` : '') +
     `<a href="#${t.id}" data-t="${t.id}">${ico(t.ico)}${t.nome}</a>`).join('');
 }
 let telaAtual = null, buscaInicial = '';
 async function ir() {
   const id = (location.hash || '#painel').slice(1).split('?')[0];
-  const t = TELAS.find(x => x.id === id) || TELAS[0];
+  let t = TELAS.find(x => x.id === id) || TELAS[0];
+  if (!podeVer(t.id)) {
+    t = TELAS.find(x => podeVer(x.id)) || TELAS[0];
+    history.replaceState(null, '', '#' + t.id);
+  }
   telaAtual = t.id;
   $$('#menu a').forEach(a => a.classList.toggle('ativo', a.dataset.t === t.id));
   $('#titulo').textContent = t.nome;
@@ -796,6 +819,8 @@ async function ir() {
   Object.values(graficos).forEach(g => g.destroy()); for (const k in graficos) delete graficos[k];
   const c = $('#conteudo');
   if (!S.carregado) { c.innerHTML = ''; return; }
+  // Entrada/Saída ficam abertas por muito tempo (iPad): ao entrar nelas, busca o estoque atualizado
+  if (['entrada', 'saida'].includes(t.id) && Date.now() - S.carregadoEm > 60000) { recarregar(); return; }
   try { RENDER[t.id](c); } catch (e) { console.error(e); c.innerHTML = `<div class="alerta critico">${ico('alerta')}<div>${esc(msgErro(e))}</div></div>`; }
   window.scrollTo(0, 0);
 }
@@ -949,7 +974,7 @@ RENDER.entrada = c => {
       <div class="f s3"><label>Horário da entrega <em>*</em></label><input type="time" name="hora" value="${agoraHM()}" required></div>
       <div class="f s6"><label>Fornecedor <em>*</em></label><input name="fornecedor" list="dlForn" value="${esc(ultimoForn)}" required placeholder="Nome do fornecedor"><datalist id="dlForn">${fornecedores.map(f => `<option value="${esc(f)}">`).join('')}</datalist></div>
       <div class="f s6"><label>Nome do entregador <em>*</em></label><input name="entregador" required placeholder="Quem entregou a água"></div>
-      <div class="f s6"><label>Colaborador que recebeu <em>*</em></label><input name="recebedor" value="${esc(S.usuario)}" required placeholder="Quem conferiu e recebeu"></div>
+      <div class="f s6"><label>Colaborador que recebeu <em>*</em></label><input name="recebedor" value="${perfil()?.telas ? '' : esc(S.usuario)}" required placeholder="Quem conferiu e recebeu"></div>
       <div class="f s3"><label>Quantidade entregue <em>*</em></label><input type="number" name="quantidade" min="1" step="1" inputmode="numeric" required placeholder="0"></div>
       <div class="f s3"><label>Valor unitário</label><input name="unit" readonly value="${fmtR(preco)}"><span class="ajuda">Definido pelo administrador</span></div>
       <div class="f s6"><label>Valor total da entrega</label><input name="total" readonly value="${fmtR(0)}"></div>
@@ -1626,21 +1651,40 @@ function montarBolhas() {
 }
 async function perguntarUsuario(forcar = false) {
   const salvo = localStorage.getItem('agua_usuario');
-  if (salvo && !forcar) { S.usuario = salvo; $('#nomeUsuario').textContent = salvo; return; }
-  const nomes = JSON.parse(localStorage.getItem('agua_nomes') || '[]');
+  const salvoValido = USUARIOS.some(u => u.nome === salvo);
+  if (salvoValido && !forcar) { aplicarUsuario(salvo); return; }
   let nome = null;
   while (!nome) {
     nome = await modal({titulo: `${ico('pessoas')} Quem está usando o sistema?`,
-      corpo: `<p style="margin-top:0;color:var(--suave)">Seu nome fica registrado em cada entrada, saída, pagamento e estorno feitos neste aparelho.</p>
-        <div class="f s12"><label>Seu nome</label><input id="quem" list="dlQuem" value="${esc(salvo || '')}" placeholder="Ex.: Jean"><datalist id="dlQuem">${nomes.map(n => `<option value="${esc(n)}">`).join('')}</datalist></div>`,
-      botoes: [{txt:'Confirmar', cls:'prim', acao: f => { const v = $('#quem', f).value.trim(); if (v.length < 2) { toast('Digite seu nome.', 'erro'); return false; } return v; }}]});
-    if (!nome && salvo) nome = salvo;
+      corpo: `<p style="margin-top:0;color:var(--suave)">Toque no seu nome. Ele fica registrado em cada operação feita neste aparelho.</p>
+        <div class="quem-lista">${USUARIOS.map(u => `<button type="button" class="quem-op ${u.nome === salvo ? 'sel' : ''}" data-nome="${esc(u.nome)}">
+          <span class="avatar">${u.telas ? ico('gota') : esc(u.nome.split(' ').map(p => p[0]).slice(0, 2).join(''))}</span>
+          <span><b>${esc(u.nome)}</b><small>${u.telas ? 'Somente Entrada e Saída' : 'Acesso a todas as telas'}</small></span></button>`).join('')}</div>`,
+      aoAbrir: f => $$('.quem-op', f).forEach(b => b.onclick = () => f._fechar(b.dataset.nome))});
+    if (!nome && salvoValido) return;   // fechou sem escolher: continua como estava
+    if (!nome) continue;
+    // Sair do perfil restrito (IPAD) para um perfil completo exige o PIN de administrador
+    const atual = USUARIOS.find(u => u.nome === salvo), novo = USUARIOS.find(u => u.nome === nome);
+    if (atual?.telas && !novo.telas && !(await confirmarPinTroca(nome))) { if (salvoValido) return; nome = null; }
   }
-  S.usuario = nome;
   localStorage.setItem('agua_usuario', nome);
-  localStorage.setItem('agua_nomes', JSON.stringify([nome, ...nomes.filter(n => n !== nome)].slice(0, 15)));
-  $('#nomeUsuario').textContent = nome;
+  aplicarUsuario(nome);
   if (forcar && telaAtual) ir();
+}
+function aplicarUsuario(nome) {
+  S.usuario = nome;
+  $('#nomeUsuario').textContent = nome;
+  $('.busca').classList.toggle('oculto', !podeVer('historico'));
+  montarMenu();
+}
+async function confirmarPinTroca(nome) {
+  try {
+    const definido = await rpc('pin_definido');
+    const pin = definido ? await pedirPin('PIN de administrador', `Para usar como <b>${esc(nome)}</b> (todas as telas) neste aparelho, digite o PIN de administrador.`) : await criarPin();
+    if (!pin) return false;
+    if (definido) { carregando(true); try { await rpc('verificar_pin', {p_pin: pin}); } finally { carregando(false); } }
+    return true;
+  } catch (e) { toast(msgErro(e), 'erro'); return false; }
 }
 async function entrarNoApp() {
   $('#login').classList.add('oculto');
