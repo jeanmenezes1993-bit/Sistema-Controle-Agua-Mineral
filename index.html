@@ -118,6 +118,10 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .usuario-chip{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 12px;border-radius:999px;background:#fff;border:1.5px solid var(--borda);font-size:13.5px;white-space:nowrap}
 .usuario-chip b{font-weight:700}
 .avatar{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:13px;background:linear-gradient(135deg,var(--agua),var(--menta))}
+.btn-eng{color:var(--suave);text-decoration:none}
+.btn-eng:hover .i{transform:rotate(60deg)}
+.btn-eng .i{transition:transform .3s}
+.btn-eng.ativo{border-color:var(--agua);color:var(--profundo-2);background:#e0f2fe}
 .btn-menu{display:none;border:0;background:#fff;border-radius:12px;padding:9px;border:1.5px solid var(--borda);cursor:pointer}
 .conteudo{padding:24px 28px 60px;max-width:1500px;width:100%}
 
@@ -413,6 +417,7 @@ table.t{width:100%;border-collapse:collapse;font-size:13.5px;background:#fff}
       <div class="usuario-chip" title="Quem está usando">
         <span class="nm">Usando: <b id="nomeUsuario">—</b></span>
         <button class="btn peq" id="btnTrocar">Trocar</button>
+        <a class="btn peq btn-eng" id="btnConfig" href="#config" title="Configurações" aria-label="Configurações"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></a>
         <button class="btn peq" id="btnSair" title="Sair"><svg class="i" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></button>
       </div>
     </header>
@@ -435,7 +440,7 @@ const CONFIG = {
   SCHEMA: 'agua',
   DOMINIO_LOGIN: 'estoque.local'
 };
-const APP_VERSAO = '202612171637';
+const APP_VERSAO = '202612171650';
 const CAPACIDADE_REF = 100; // referência visual do nível (barra), não é limite
 
 /* ---------- utilidades ---------- */
@@ -784,7 +789,7 @@ const TELAS = [
   {id:'financeiro', nome:'Financeiro', ico:'financeiro'},
   {id:'relatorios', nome:'Relatórios', ico:'relatorios'},
   {id:'historico', nome:'Histórico', ico:'historico'},
-  {id:'config', nome:'Configurações', ico:'config'}
+  {id:'config', nome:'Configurações', ico:'engrenagem', menu:false}   // abre pela engrenagem do topo
 ];
 /* Quem pode usar o sistema. telas:null = todas; IPAD fica só com Entrada e Saída. */
 const USUARIOS = [
@@ -796,7 +801,7 @@ const USUARIOS = [
 const perfil = () => USUARIOS.find(u => u.nome === S.usuario);
 const podeVer = id => { const p = perfil(); return !!p && (!p.telas || p.telas.includes(id)); };
 function montarMenu() {
-  const lista = TELAS.filter(t => podeVer(t.id));
+  const lista = TELAS.filter(t => podeVer(t.id) && t.menu !== false);
   $('#menu').innerHTML = lista.map((t, i) => (t.sep && i > 0 ? `<div class="sep">${t.sep}</div>` : '') +
     `<a href="#${t.id}" data-t="${t.id}">${ico(t.ico)}${t.nome}</a>`).join('');
 }
@@ -810,6 +815,7 @@ async function ir() {
   }
   telaAtual = t.id;
   $$('#menu a').forEach(a => a.classList.toggle('ativo', a.dataset.t === t.id));
+  $('#btnConfig').classList.toggle('ativo', t.id === 'config');
   $('#titulo').textContent = t.nome;
   $('#lateral').classList.remove('aberta'); $('.cortina')?.remove();
   Object.values(graficos).forEach(g => g.destroy()); for (const k in graficos) delete graficos[k];
@@ -1020,7 +1026,7 @@ RENDER.saida = c => {
     <form class="form" id="fS" autocomplete="off">
       <div class="f s3"><label>Data da retirada <em>*</em></label><input type="date" name="data" value="${hoje()}" max="${hoje()}" required></div>
       <div class="f s3"><label>Horário da retirada <em>*</em></label><input type="time" name="hora" value="${agoraHM()}" required></div>
-      <div class="f s6"><label>Setor de destino <em>*</em></label><select name="setor" required><option value="">Selecione o setor…</option>${ativos.map(s => `<option value="${s.id}">${esc(s.nome)} (${esc(s.codigo)})</option>`).join('')}</select></div>
+      <div class="f s6"><label>Setor de destino <em>*</em></label><select name="setor" required><option value="">Selecione o setor…</option>${ativos.map(s => `<option value="${s.id}">${esc(s.nome)}</option>`).join('')}</select></div>
       <div class="f s6"><label>Responsável por retirar <em>*</em></label><input name="retirante" required placeholder="Quem está levando a água"></div>
       <div class="f s6"><label>Responsável do setor que recebe <em>*</em></label><input name="responsavel" required placeholder="Preenchido pelo cadastro do setor"></div>
       <div class="f s3"><label>Quantidade retirada <em>*</em></label><input type="number" name="quantidade" min="1" max="${Math.max(0, S.estoque)}" step="1" inputmode="numeric" required placeholder="0"><span class="ajuda" id="ajQ">Máximo: ${fmtN(S.estoque)}</span></div>
@@ -1177,7 +1183,7 @@ async function verMovimento(id) {
   const fin = S.fin.find(f => f.movimento_id === id);
   const PAPEL = {entregador:'Entregador', recebedor:'Colaborador recebedor', retirante:'Quem retirou', responsavel:'Responsável do setor'};
   const campos = m.tipo === 'entrada' ? [['Fornecedor', m.fornecedor], ['Entregador', m.entregador], ['Recebido por', m.recebedor], ['Quantidade', fmtN(m.quantidade)], ['Valor unitário', fmtR(m.valor_unitario)], ['Valor total', fmtR(m.valor_total)], ['Financeiro', fin ? fin.situacao.toUpperCase() + (fin.data_pagamento ? ' em ' + fmtD(fin.data_pagamento) : '') : '—']]
-    : m.tipo === 'saida' ? [['Setor', `${m.setor_nome} (${m.setor_codigo})`], ['Retirado por', m.retirante], ['Responsável do setor', m.responsavel_setor], ['Quantidade', fmtN(m.quantidade)]]
+    : m.tipo === 'saida' ? [['Setor', m.setor_nome], ['Retirado por', m.retirante], ['Responsável do setor', m.responsavel_setor], ['Quantidade', fmtN(m.quantidade)]]
     : m.tipo === 'inicial' ? [['Quantidade', '+' + fmtN(m.quantidade) + ' no estoque'], ['Origem', 'Água que já estava em estoque (sem cobrança)']]
     : [['Estorno do movimento', 'nº ' + m.estorno_de], ['Quantidade', (m.sinal > 0 ? '+' : '−') + fmtN(m.quantidade) + ' no estoque'], ['Justificativa', m.justificativa]];
   const podeEstornar = m.tipo !== 'estorno' && !m.estornado && !(fin && fin.situacao === 'pago');
@@ -1222,12 +1228,12 @@ RENDER.setores = c => {
     <div id="tabSet"></div></div>`;
   const desenhar = () => {
     const b = norm($('#setBusca').value), st = $('#setStatus').value;
-    const l = S.setores.filter(s => (!st || String(+s.ativo) === st) && (!b || norm(s.nome + ' ' + s.codigo + ' ' + s.responsavel).includes(b)));
-    $('#tabSet').innerHTML = `<div class="tab-wrap"><table class="t"><thead><tr><th>Código</th><th>Setor</th><th>Responsável</th><th>Status</th><th class="num">Consumo no mês</th><th class="num">Consumo total</th><th></th></tr></thead><tbody>
-      ${l.map(s => `<tr><td><b>${esc(s.codigo)}</b></td><td>${esc(s.nome)}</td><td>${esc(s.responsavel || '—')}</td><td>${s.ativo ? '<span class="selo ok">Ativo</span>' : '<span class="selo cinza">Inativo</span>'}</td>
+    const l = S.setores.filter(s => (!st || String(+s.ativo) === st) && (!b || norm(s.nome + ' ' + s.responsavel).includes(b)));
+    $('#tabSet').innerHTML = `<div class="tab-wrap"><table class="t"><thead><tr><th>Setor</th><th>Responsável</th><th>Status</th><th class="num">Consumo no mês</th><th class="num">Consumo total</th><th></th></tr></thead><tbody>
+      ${l.map(s => `<tr><td><b>${esc(s.nome)}</b></td><td>${esc(s.responsavel || '—')}</td><td>${s.ativo ? '<span class="selo ok">Ativo</span>' : '<span class="selo cinza">Inativo</span>'}</td>
         <td class="num">${fmtN(mes.get(s.id) || 0)}</td><td class="num">${fmtN(total.get(s.id) || 0)}</td>
         <td style="white-space:nowrap"><button class="btn peq" data-hist="${s.id}">${ico('historico')} Consumo</button> <button class="btn peq" data-ed="${s.id}">${ico('editar')} Editar</button>
-        <button class="btn peq ${s.ativo ? 'perigo' : ''}" data-tg="${s.id}">${s.ativo ? 'Desativar' : 'Ativar'}</button></td></tr>`).join('') || '<tr><td colspan="7" class="vazio">Nenhum setor cadastrado. Clique em “Novo setor”.</td></tr>'}
+        <button class="btn peq ${s.ativo ? 'perigo' : ''}" data-tg="${s.id}">${s.ativo ? 'Desativar' : 'Ativar'}</button></td></tr>`).join('') || '<tr><td colspan="6" class="vazio">Nenhum setor cadastrado. Clique em “Novo setor”.</td></tr>'}
       </tbody></table></div>`;
     $$('[data-ed]').forEach(b => b.onclick = () => editarSetor(S.setores.find(s => s.id === +b.dataset.ed)));
     $$('[data-hist]').forEach(b => b.onclick = () => historicoSetor(S.setores.find(s => s.id === +b.dataset.hist)));
@@ -1247,13 +1253,12 @@ RENDER.setores = c => {
 async function editarSetor(s) {
   const dados = await modal({titulo: s ? `Editar setor` : 'Novo setor',
     corpo: `<div class="form">
-      <div class="f s6"><label>Nome do setor <em>*</em></label><input id="stNome" value="${esc(s?.nome)}" placeholder="Ex.: Administrativo"></div>
-      <div class="f s6"><label>Código / identificação <em>*</em></label><input id="stCod" value="${esc(s?.codigo)}" placeholder="Ex.: ADM"></div>
+      <div class="f s12"><label>Nome do setor <em>*</em></label><input id="stNome" value="${esc(s?.nome)}" placeholder="Ex.: Administrativo"></div>
       <div class="f s12"><label>Responsável pelo setor</label><input id="stResp" value="${esc(s?.responsavel)}" placeholder="Nome de quem assina pelo setor"></div>
       <div class="f s12"><label>Status</label><select id="stAtivo"><option value="true">Ativo</option><option value="false" ${s && !s.ativo ? 'selected' : ''}>Inativo</option></select></div></div>`,
     botoes: [{txt:'Cancelar'}, {txt:'Salvar', cls:'prim', acao: f => {
-      const d = {id: s?.id || null, nome: $('#stNome', f).value.trim(), codigo: $('#stCod', f).value.trim(), responsavel: $('#stResp', f).value.trim(), ativo: $('#stAtivo', f).value === 'true'};
-      if (!d.nome || !d.codigo) { toast('Informe nome e código do setor.', 'erro'); return false; }
+      const d = {id: s?.id || null, nome: $('#stNome', f).value.trim(), responsavel: $('#stResp', f).value.trim(), ativo: $('#stAtivo', f).value === 'true'};
+      if (!d.nome) { toast('Informe o nome do setor.', 'erro'); return false; }
       return d;
     }}]});
   if (!dados) return;
@@ -1375,10 +1380,10 @@ function montarRelatorio(tipo, F) {
       resumo: [['Retiradas', ef.length], ['Unidades distribuídas', fmtN(somaQ(ef))]]};
   } else if (tipo === 'consumo_setor') {
     const ef = noPer.filter(m => m.tipo === 'saida' && !m.estornado), tot = somaQ(ef) || 1, mapa = new Map();
-    ef.forEach(m => { const o = mapa.get(m.setor_id) || {nome:m.setor_nome, cod:m.setor_codigo, n:0, q:0}; o.n++; o.q += m.quantidade; mapa.set(m.setor_id, o); });
+    ef.forEach(m => { const o = mapa.get(m.setor_id) || {id:m.setor_id, nome:m.setor_nome, n:0, q:0}; o.n++; o.q += m.quantidade; mapa.set(m.setor_id, o); });
     const l = [...mapa.values()].sort((a, b) => b.q - a.q);
-    r = {colunas:['Posição','Setor','Código','Responsável','Retiradas','Quantidade','% do total'],
-      linhas: l.map((o, i) => [i+1, o.nome, o.cod, S.setores.find(s => s.codigo === o.cod)?.responsavel || '', o.n, o.q, (o.q/tot*100).toFixed(1) + '%']),
+    r = {colunas:['Posição','Setor','Responsável','Retiradas','Quantidade','% do total'],
+      linhas: l.map((o, i) => [i+1, o.nome, S.setores.find(s => s.id === o.id)?.responsavel || '', o.n, o.q, (o.q/tot*100).toFixed(1) + '%']),
       resumo: [['Setores atendidos', l.length], ['Total distribuído', fmtN(somaQ(ef))]], grafico: {tipo:'pizza', rot: l.map(o => o.nome), val: l.map(o => o.q)}};
   } else if (tipo === 'consumo_semanal') {
     const sems = []; let ini = inicioSemana(F.de || addDias(new Date(), -7*11)); const fimP = F.ate || new Date();
@@ -1525,7 +1530,7 @@ function comprovantePDF(m, ass, fin) {
   cabecalhoPDF(doc, `${tipo} nº ${m.id}`, m.estornado ? 'MOVIMENTAÇÃO ESTORNADA' : '');
   const linhas = [['Data e horário', `${fmtD(m.data)} às ${fmtH(m.hora)}`], ['Quantidade', `${fmtN(m.quantidade)} unidade(s)`]];
   if (m.tipo === 'entrada') linhas.push(['Fornecedor', m.fornecedor], ['Entregador', m.entregador], ['Recebido por', m.recebedor], ['Valor unitário', fmtR(m.valor_unitario)], ['Valor total', fmtR(m.valor_total)], ['Situação do pagamento', fin ? fin.situacao : '—']);
-  if (m.tipo === 'saida') linhas.push(['Setor de destino', `${m.setor_nome} (${m.setor_codigo})`], ['Retirado por', m.retirante], ['Responsável do setor', m.responsavel_setor]);
+  if (m.tipo === 'saida') linhas.push(['Setor de destino', m.setor_nome], ['Retirado por', m.retirante], ['Responsável do setor', m.responsavel_setor]);
   if (m.tipo === 'estorno') linhas.push(['Estorno do movimento', 'nº ' + m.estorno_de], ['Justificativa', m.justificativa]);
   linhas.push(['Observações', m.observacao || '—'], ['Registrado no sistema', `${fmtDH(m.criado_em)} por ${m.usuario}`]);
   doc.autoTable({body: linhas, startY: 36, theme:'plain', styles:{fontSize:10.5, cellPadding:2.5}, columnStyles:{0:{fontStyle:'bold', cellWidth:55, textColor:[75,107,126]}}, margin:{left:14, right:14}});
@@ -1557,7 +1562,7 @@ RENDER.historico = c => {
       if (h.acao === 'pagamento') return `${(d.lancamentos || []).length} lançamento(s) · ${fmtR(d.valor_total)} em ${fmtD(d.data)}`;
       if (h.acao === 'preco_alterado') return `${fmtR(d.antes)} → ${fmtR(d.depois)}`;
       if (h.acao === 'estoque_inicial') return `+${fmtN(d.quantidade)} unid. · estoque ${fmtN(d.estoque_antes)} → ${fmtN(d.estoque_depois)}`;
-      if (h.acao === 'setor_criado') return `${esc(d.nome)} (${esc(d.codigo)})`;
+      if (h.acao === 'setor_criado') return esc(d.nome) + (d.responsavel ? ` · responsável ${esc(d.responsavel)}` : '');
       if (h.acao === 'setor_alterado') return `${esc(d.antes?.nome)} → ${esc(d.depois?.nome)}${d.antes?.ativo !== d.depois?.ativo ? (d.depois?.ativo ? ' · ativado' : ' · desativado') : ''}`;
       return ''; };
     $('#tabAc').innerHTML = `<div class="tab-wrap" style="max-height:600px"><table class="t"><thead><tr><th>Quando</th><th>Quem</th><th>Ação</th><th>Detalhe</th><th>Mov.</th></tr></thead><tbody>
@@ -1601,7 +1606,8 @@ RENDER.config = async c => {
     catch (e) { toast(msgErro(e), 'erro'); }
   };
   let definido = false;
-  try { definido = await rpc('pin_definido'); } catch (e) {}
+  try { definido = await rpc('pin_definido'); }
+  catch (e) { $('#cfPinEstado').innerHTML = `<span class="selo cinza">Não foi possível verificar o PIN</span> <small style="color:var(--suave)">${esc(msgErro(e))}</small>`; $('#cfPin').classList.add('oculto'); return; }
   $('#cfPinEstado').innerHTML = definido ? '<span class="selo ok">PIN configurado</span>' : '<span class="selo baixo">PIN ainda não criado</span>';
   $('#cfPin').innerHTML = definido ? 'Trocar PIN' : 'Criar PIN';
   $('#cfPin').onclick = async () => {
@@ -1653,6 +1659,7 @@ function aplicarUsuario(nome) {
   S.usuario = nome;
   $('#nomeUsuario').textContent = nome;
   $('.busca').classList.toggle('oculto', !podeVer('historico'));
+  $('#btnConfig').classList.toggle('oculto', !podeVer('config'));
   montarMenu();
 }
 async function confirmarPinTroca(nome) {
