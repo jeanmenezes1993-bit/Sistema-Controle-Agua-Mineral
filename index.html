@@ -29,6 +29,8 @@ html,body{margin:0;height:100%}
 body{font-family:'Plus Jakarta Sans',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--texto);background:var(--fundo);-webkit-font-smoothing:antialiased}
 button,input,select,textarea{font:inherit;color:inherit}
 .oculto{display:none!important}
+.assinaturas{animation:surge .35s ease}
+@keyframes surge{from{opacity:0;transform:translateY(8px)}}
 svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 
 /* ================= LOGIN ================= */
@@ -70,7 +72,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
   background:rgba(255,255,255,.72);backdrop-filter:blur(18px) saturate(140%);-webkit-backdrop-filter:blur(18px) saturate(140%);
   border:1px solid rgba(255,255,255,.9);box-shadow:0 30px 60px -20px rgba(12,74,110,.35);animation:entra .7s cubic-bezier(.2,.8,.2,1)}
 @keyframes entra{from{opacity:0;transform:translateY(24px) scale(.98)}}
-.login-card h2{margin:0 0 6px;font-size:28px;font-weight:800;letter-spacing:-.5px}
+.login-card h2{margin:0 0 24px;text-align:center;font-size:28px;font-weight:800;letter-spacing:-.5px}
 .login-card .sub{color:var(--suave);margin:0 0 28px;font-size:14.5px}
 .campo-ico{position:relative;margin-bottom:16px}
 .campo-ico label{display:block;font-size:13px;font-weight:600;margin-bottom:6px;color:#335266}
@@ -293,7 +295,7 @@ table.t{width:100%;border-collapse:collapse;font-size:13.5px;background:#fff}
 
 @media (max-width:1100px){.g3{grid-template-columns:1fr 1fr}.g-21{grid-template-columns:1fr}}
 @media (max-width:900px){
-  #login{grid-template-columns:1fr;grid-template-rows:auto 1fr;overflow:auto}
+  #login{grid-template-columns:1fr;grid-template-rows:max-content auto;overflow:auto}
   .login-arte{padding:28px 24px 90px}
   .login-meio{gap:18px;margin-top:18px}
   .galao{width:90px}
@@ -371,8 +373,7 @@ table.t{width:100%;border-collapse:collapse;font-size:13.5px;background:#fff}
   </div>
   <div class="login-lado">
     <form class="login-card" id="formLogin" autocomplete="on">
-      <h2>Bem-vindo 👋</h2>
-      <p class="sub">Entre com o usuário da equipe do estoque.</p>
+      <h2>Bem-vindo</h2>
       <div id="loginErro" class="login-erro oculto"></div>
       <div class="campo-ico">
         <label for="lgUsuario">Usuário</label>
@@ -386,7 +387,6 @@ table.t{width:100%;border-collapse:collapse;font-size:13.5px;background:#fff}
         <button type="button" class="olho" id="olhoSenha" aria-label="Mostrar senha"><svg class="i" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
       </div>
       <button class="btn-entrar" id="btnEntrar" type="submit">Entrar</button>
-      <div class="login-rodape">Mesmo acesso do Controle de Devoluções</div>
     </form>
   </div>
 </section>
@@ -440,7 +440,7 @@ const CONFIG = {
   SCHEMA: 'agua',
   DOMINIO_LOGIN: 'estoque.local'
 };
-const APP_VERSAO = '202612171650';
+const APP_VERSAO = '202612171657';
 const CAPACIDADE_REF = 100; // referência visual do nível (barra), não é limite
 
 /* ---------- utilidades ---------- */
@@ -993,10 +993,11 @@ RENDER.entrada = c => {
     const dadosOk = f.data.value && f.hora.value && f.fornecedor.value.trim() && f.entregador.value.trim() && f.recebedor.value.trim() && q > 0;
     const mesma = f.entregador.value.trim() && norm(f.entregador.value.trim()) === norm(f.recebedor.value.trim());
     const pronto = dadosOk && ass.completas() && !mesma;
+    $('#assE').classList.toggle('oculto', !dadosOk || !!mesma);   // assinaturas só aparecem com os dados preenchidos
     $('#btnFinE').disabled = !pronto;
     $('#msgE').innerHTML = mesma ? '<span style="color:#b91c1c;font-weight:700">Entregador e recebedor precisam ser pessoas diferentes.</span>'
       : pronto ? `Tudo certo: <b>${fmtN(q)} unidades · ${fmtR(q*preco)}</b> serão lançadas no estoque e no financeiro.`
-      : !dadosOk ? 'Preencha os campos obrigatórios (*).' : 'Faltam as duas assinaturas para liberar a finalização.';
+      : !dadosOk ? 'Preencha os campos obrigatórios (*) para liberar as assinaturas.' : 'Faltam as duas assinaturas para liberar a finalização.';
   }
   f.addEventListener('input', atualizar);
   atualizar();
@@ -1056,13 +1057,14 @@ RENDER.saida = c => {
     const dadosOk = f.data.value && f.hora.value && f.setor.value && f.retirante.value.trim() && f.responsavel.value.trim() && q > 0 && !excede;
     const mesma = f.retirante.value.trim() && norm(f.retirante.value.trim()) === norm(f.responsavel.value.trim());
     const pronto = dadosOk && ass.completas() && !mesma && S.estoque > 0;
+    $('#assS').classList.toggle('oculto', !dadosOk || !!mesma || S.estoque <= 0);   // assinaturas só aparecem com os dados preenchidos
     $('#btnFinS').disabled = !pronto;
     const setor = S.setores.find(x => x.id === +f.setor.value);
     $('#msgS').innerHTML = S.estoque <= 0 ? '<span style="color:#b91c1c;font-weight:700">Estoque zerado: não é possível registrar saídas.</span>'
       : excede ? '<span style="color:#b91c1c;font-weight:700">Quantidade maior que o estoque disponível.</span>'
       : mesma ? '<span style="color:#b91c1c;font-weight:700">Quem retira e o responsável do setor precisam ser pessoas diferentes.</span>'
       : pronto ? `Tudo certo: <b>${fmtN(q)} unidades → ${esc(setor?.nome)}</b>. Estoque ficará em ${fmtN(S.estoque - q)}.`
-      : !dadosOk ? 'Preencha os campos obrigatórios (*).' : 'Faltam as duas assinaturas para liberar a saída.';
+      : !dadosOk ? 'Preencha os campos obrigatórios (*) para liberar as assinaturas.' : 'Faltam as duas assinaturas para liberar a saída.';
   }
   f.addEventListener('input', atualizar);
   atualizar();
