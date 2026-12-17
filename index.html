@@ -440,7 +440,7 @@ const CONFIG = {
   SCHEMA: 'agua',
   DOMINIO_LOGIN: 'estoque.local'
 };
-const APP_VERSAO = '202612171657';
+const APP_VERSAO = '202612171702';
 const CAPACIDADE_REF = 100; // referência visual do nível (barra), não é limite
 
 /* ---------- utilidades ---------- */
@@ -691,49 +691,16 @@ function abrirAssinatura(titulo, subtitulo) {
   });
 }
 
-/* Componente de 2 assinaturas usado em Entrada e Saída */
-function montarAssinaturas(cont, papeis, aoMudar) {
-  const est = {};
-  cont.innerHTML = papeis.map((p, i) => `
-    <div class="ass-slot" data-p="${p.papel}">
-      <div class="tt"><span class="n">${i+1}</span>${esc(p.titulo)}</div>
-      <div class="quem" data-quem>${esc(p.descricao)}</div>
-      <div class="ass-area" data-area tabindex="0">${ico('caneta')} Toque para assinar</div>
-      <div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn peq oculto" data-refazer>Assinar de novo</button></div>
-    </div>`).join('');
-  papeis.forEach(p => {
-    const slot = $(`[data-p="${p.papel}"]`, cont);
-    const abrir = async () => {
-      const nome = p.nome();
-      if (!nome) { toast(`Preencha antes o nome: ${p.campoNome}.`, 'erro'); return; }
-      const img = await abrirAssinatura(p.titulo, `${nome} — ${p.descricao}`);
-      if (!img) return;
-      est[p.papel] = {papel: p.papel, nome, imagem: img};
-      slot.classList.add('ok');
-      $('[data-area]', slot).innerHTML = `<img src="${img}" alt="Assinatura">`;
-      $('[data-quem]', slot).innerHTML = `Assinado por <b>${esc(nome)}</b> às ${agoraHM()}`;
-      $('[data-refazer]', slot).classList.remove('oculto');
-      aoMudar();
-    };
-    $('[data-area]', slot).onclick = abrir;
-    $('[data-area]', slot).onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrir(); } };
-    $('[data-refazer]', slot).onclick = abrir;
-  });
-  return {
-    lista: () => papeis.map(p => est[p.papel]).filter(Boolean),
-    completas: () => papeis.every(p => est[p.papel] && est[p.papel].nome === p.nome()),
-    // se o nome mudar depois de assinar, a assinatura deixa de valer
-    conferir: () => papeis.forEach(p => {
-      if (est[p.papel] && est[p.papel].nome !== p.nome()) {
-        delete est[p.papel];
-        const slot = $(`[data-p="${p.papel}"]`, cont);
-        slot.classList.remove('ok');
-        $('[data-area]', slot).innerHTML = `${ico('caneta')} Toque para assinar`;
-        $('[data-quem]', slot).textContent = p.descricao + ' (nome alterado — assine novamente)';
-        $('[data-refazer]', slot).classList.add('oculto');
-      }
-    })
-  };
+/* Entrada e Saída: ao finalizar, abre em tela cheia uma assinatura depois da outra.
+   Se alguém cancelar, nada é registrado (devolve null). */
+async function coletarAssinaturas(papeis) {
+  const lista = [];
+  for (const [i, p] of papeis.entries()) {
+    const img = await abrirAssinatura(`${i+1} de ${papeis.length} · ${p.titulo}`, `${p.nome} — ${p.descricao}`);
+    if (!img) { toast('Assinatura cancelada. Nada foi registrado.', 'erro'); return null; }
+    lista.push({papel: p.papel, nome: p.nome, imagem: img});
+  }
+  return lista;
 }
 
 /* ---------- cálculos ---------- */
@@ -977,39 +944,35 @@ RENDER.entrada = c => {
       <div class="f s12"><label>Observações</label><textarea name="observacao" placeholder="Opcional: condições dos galões, lacres, divergências..."></textarea></div>
     </form>
   </div>
-  <div class="cartao mt"><h3>${ico('caneta')} Validação em duas etapas</h3><div class="assinaturas" id="assE"></div>
-    <div class="finalizar"><div class="msg" id="msgE"></div>
-      <button class="btn menta grande" id="btnFinE" disabled>${ico('ok')} FINALIZAR RECEBIMENTO</button></div>
-  </div>`;
+  <div class="finalizar mt"><div class="msg" id="msgE"></div>
+    <button class="btn menta grande" id="btnFinE" disabled>${ico('ok')} FINALIZAR RECEBIMENTO</button></div>`;
   const f = $('#fE');
-  const ass = montarAssinaturas($('#assE'), [
-    {papel:'entregador', titulo:'Assinatura do entregador', descricao:'Confirma a quantidade entregue', campoNome:'Nome do entregador', nome: () => f.entregador.value.trim()},
-    {papel:'recebedor', titulo:'Assinatura do colaborador recebedor', descricao:'Confirma o recebimento', campoNome:'Colaborador que recebeu', nome: () => f.recebedor.value.trim()}
-  ], atualizar);
   function atualizar() {
-    ass.conferir();
     const q = parseInt(f.quantidade.value) || 0;
     f.total.value = fmtR(q * preco);
     const dadosOk = f.data.value && f.hora.value && f.fornecedor.value.trim() && f.entregador.value.trim() && f.recebedor.value.trim() && q > 0;
     const mesma = f.entregador.value.trim() && norm(f.entregador.value.trim()) === norm(f.recebedor.value.trim());
-    const pronto = dadosOk && ass.completas() && !mesma;
-    $('#assE').classList.toggle('oculto', !dadosOk || !!mesma);   // assinaturas só aparecem com os dados preenchidos
+    const pronto = dadosOk && !mesma;
     $('#btnFinE').disabled = !pronto;
     $('#msgE').innerHTML = mesma ? '<span style="color:#b91c1c;font-weight:700">Entregador e recebedor precisam ser pessoas diferentes.</span>'
-      : pronto ? `Tudo certo: <b>${fmtN(q)} unidades · ${fmtR(q*preco)}</b> serão lançadas no estoque e no financeiro.`
-      : !dadosOk ? 'Preencha os campos obrigatórios (*) para liberar as assinaturas.' : 'Faltam as duas assinaturas para liberar a finalização.';
+      : pronto ? `<b>${fmtN(q)} unidades · ${fmtR(q*preco)}</b>. Ao finalizar, abrem as assinaturas do entregador e do recebedor.`
+      : 'Preencha os campos obrigatórios (*).';
   }
   f.addEventListener('input', atualizar);
   atualizar();
   $('#btnFinE').onclick = async () => {
     const q = parseInt(f.quantidade.value);
     const ok = await modal({titulo:'Confirmar recebimento', corpo:`<p>Registrar a entrada de <b>${fmtN(q)} unidades</b> de <b>${esc(f.fornecedor.value)}</b>, no valor de <b>${fmtR(q*preco)}</b>?</p><p style="color:var(--suave);font-size:13.5px">Depois de finalizada, a entrada não pode ser apagada; só estornada com justificativa.</p>`,
-      botoes:[{txt:'Voltar'}, {txt:'Finalizar', cls:'menta', valor:true}]});
+      botoes:[{txt:'Voltar'}, {txt:'Assinar e finalizar', cls:'menta', valor:true}]});
     if (!ok) return;
+    const assinaturas = await coletarAssinaturas([
+      {papel:'entregador', titulo:'Assinatura do entregador', descricao:`Confirma a entrega de ${fmtN(q)} unidades`, nome: f.entregador.value.trim()},
+      {papel:'recebedor', titulo:'Assinatura do colaborador recebedor', descricao:'Confirma o recebimento', nome: f.recebedor.value.trim()}]);
+    if (!assinaturas) return;
     try {
       carregando(true);
       const id = await rpc('registrar_entrada', {p: {data:f.data.value, hora:f.hora.value, fornecedor:f.fornecedor.value, entregador:f.entregador.value,
-        recebedor:f.recebedor.value, quantidade:q, observacao:f.observacao.value, usuario:S.usuario, assinaturas: ass.lista()}});
+        recebedor:f.recebedor.value, quantidade:q, observacao:f.observacao.value, usuario:S.usuario, assinaturas}});
       toast(`Recebimento nº ${id} finalizado. Estoque e financeiro atualizados.`, 'ok');
       await carregarDados(); ir();
       verMovimento(id);
@@ -1034,49 +997,45 @@ RENDER.saida = c => {
       <div class="f s12"><label>Observações</label><textarea name="observacao" placeholder="Opcional"></textarea></div>
     </form>
   </div>
-  <div class="cartao mt"><h3>${ico('caneta')} Validação por assinatura</h3><div class="assinaturas" id="assS"></div>
-    <div class="finalizar"><div class="msg" id="msgS"></div>
-      <button class="btn prim grande" id="btnFinS" disabled>${ico('ok')} FINALIZAR SAÍDA</button></div>
-  </div>`;
+  <div class="finalizar mt"><div class="msg" id="msgS"></div>
+    <button class="btn prim grande" id="btnFinS" disabled>${ico('ok')} FINALIZAR SAÍDA</button></div>`;
   const f = $('#fS');
-  const ass = montarAssinaturas($('#assS'), [
-    {papel:'retirante', titulo:'Assinatura de quem retira', descricao:'Confirma a retirada da água', campoNome:'Responsável por retirar', nome: () => f.retirante.value.trim()},
-    {papel:'responsavel', titulo:'Assinatura do responsável do setor', descricao:'Confirma o recebimento no setor', campoNome:'Responsável do setor', nome: () => f.responsavel.value.trim()}
-  ], atualizar);
   f.setor.addEventListener('change', () => {
     const s = S.setores.find(x => x.id === +f.setor.value);
     if (s && s.responsavel) f.responsavel.value = s.responsavel;
     atualizar();
   });
   function atualizar() {
-    ass.conferir();
     const q = parseInt(f.quantidade.value) || 0;
     const excede = q > S.estoque;
     $('#ajQ').className = 'ajuda' + (excede ? ' erro' : '');
     $('#ajQ').textContent = excede ? `Estoque insuficiente: só há ${fmtN(S.estoque)} disponível.` : `Máximo: ${fmtN(S.estoque)}`;
     const dadosOk = f.data.value && f.hora.value && f.setor.value && f.retirante.value.trim() && f.responsavel.value.trim() && q > 0 && !excede;
     const mesma = f.retirante.value.trim() && norm(f.retirante.value.trim()) === norm(f.responsavel.value.trim());
-    const pronto = dadosOk && ass.completas() && !mesma && S.estoque > 0;
-    $('#assS').classList.toggle('oculto', !dadosOk || !!mesma || S.estoque <= 0);   // assinaturas só aparecem com os dados preenchidos
+    const pronto = dadosOk && !mesma && S.estoque > 0;
     $('#btnFinS').disabled = !pronto;
     const setor = S.setores.find(x => x.id === +f.setor.value);
     $('#msgS').innerHTML = S.estoque <= 0 ? '<span style="color:#b91c1c;font-weight:700">Estoque zerado: não é possível registrar saídas.</span>'
       : excede ? '<span style="color:#b91c1c;font-weight:700">Quantidade maior que o estoque disponível.</span>'
       : mesma ? '<span style="color:#b91c1c;font-weight:700">Quem retira e o responsável do setor precisam ser pessoas diferentes.</span>'
-      : pronto ? `Tudo certo: <b>${fmtN(q)} unidades → ${esc(setor?.nome)}</b>. Estoque ficará em ${fmtN(S.estoque - q)}.`
-      : !dadosOk ? 'Preencha os campos obrigatórios (*) para liberar as assinaturas.' : 'Faltam as duas assinaturas para liberar a saída.';
+      : pronto ? `<b>${fmtN(q)} unidades → ${esc(setor?.nome)}</b>. Estoque ficará em ${fmtN(S.estoque - q)}. Ao finalizar, abrem as duas assinaturas.`
+      : 'Preencha os campos obrigatórios (*).';
   }
   f.addEventListener('input', atualizar);
   atualizar();
   $('#btnFinS').onclick = async () => {
     const q = parseInt(f.quantidade.value), setor = S.setores.find(x => x.id === +f.setor.value);
     const ok = await modal({titulo:'Confirmar saída', corpo:`<p>Registrar a saída de <b>${fmtN(q)} unidades</b> para <b>${esc(setor.nome)}</b>, retiradas por <b>${esc(f.retirante.value)}</b>?</p>`,
-      botoes:[{txt:'Voltar'}, {txt:'Finalizar saída', cls:'prim', valor:true}]});
+      botoes:[{txt:'Voltar'}, {txt:'Assinar e finalizar', cls:'prim', valor:true}]});
     if (!ok) return;
+    const assinaturas = await coletarAssinaturas([
+      {papel:'retirante', titulo:'Assinatura de quem retira', descricao:`Confirma a retirada de ${fmtN(q)} unidades`, nome: f.retirante.value.trim()},
+      {papel:'responsavel', titulo:'Assinatura do responsável do setor', descricao:`Confirma o recebimento em ${setor.nome}`, nome: f.responsavel.value.trim()}]);
+    if (!assinaturas) return;
     try {
       carregando(true);
       const id = await rpc('registrar_saida', {p: {data:f.data.value, hora:f.hora.value, setor_id:setor.id, retirante:f.retirante.value,
-        responsavel:f.responsavel.value, quantidade:q, observacao:f.observacao.value, usuario:S.usuario, assinaturas: ass.lista()}});
+        responsavel:f.responsavel.value, quantidade:q, observacao:f.observacao.value, usuario:S.usuario, assinaturas}});
       toast(`Saída nº ${id} finalizada. Estoque atualizado.`, 'ok');
       await carregarDados(); ir();
       const s = situacaoEstoque(); if (s.cls !== 'ok') toast(`Atenção: ${s.txt.toLowerCase()} (${fmtN(S.estoque)} unid.).`, 'erro');
