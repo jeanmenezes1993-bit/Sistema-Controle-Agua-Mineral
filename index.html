@@ -103,7 +103,6 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .menu a.ativo{background:linear-gradient(90deg,rgba(14,165,233,.35),rgba(14,165,233,.08));color:#fff;font-weight:700}
 .menu a.ativo::before{content:"";position:absolute;left:-14px;top:9px;bottom:9px;width:4px;border-radius:0 4px 4px 0;background:var(--ciano)}
 .menu .sep{font-size:11px;text-transform:uppercase;letter-spacing:1.2px;color:#6fa9c8;padding:16px 14px 6px;font-weight:700}
-.lateral-rodape{margin-top:auto;padding:14px 10px 0;font-size:12px;color:#7fb3cf;border-top:1px solid rgba(255,255,255,.08)}
 .lateral-estoque{margin:14px 4px 8px;padding:14px;border-radius:14px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1)}
 .lateral-estoque small{display:block;font-size:11.5px;color:#8cc4df;text-transform:uppercase;letter-spacing:1px}
 .lateral-estoque b{font-size:26px;color:#fff}
@@ -113,11 +112,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .principal{min-width:0;display:flex;flex-direction:column}
 .topo{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:14px;padding:14px 28px;background:rgba(240,249,255,.85);backdrop-filter:blur(10px);border-bottom:1px solid var(--borda)}
 .topo h1{font-size:21px;margin:0;font-weight:800;letter-spacing:-.3px;white-space:nowrap}
-.busca{flex:1;max-width:380px;margin-left:auto;position:relative}
-.busca input{width:100%;padding:10px 14px 10px 38px;border-radius:12px;border:1.5px solid var(--borda);background:#fff;outline:none}
-.busca input:focus{border-color:var(--agua)}
-.busca .i{position:absolute;left:12px;top:11px;width:17px;height:17px;color:#7aa5bf}
-.usuario-chip{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 12px;border-radius:999px;background:#fff;border:1.5px solid var(--borda);font-size:13.5px;white-space:nowrap}
+.usuario-chip{margin-left:auto;display:flex;align-items:center;gap:8px;padding:6px 6px 6px 12px;border-radius:999px;background:#fff;border:1.5px solid var(--borda);font-size:13.5px;white-space:nowrap}
 .usuario-chip b{font-weight:700}
 .avatar{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:13px;background:linear-gradient(135deg,var(--agua),var(--menta))}
 .btn-eng{color:var(--suave);text-decoration:none}
@@ -310,7 +305,6 @@ table.t{width:100%;border-collapse:collapse;font-size:13.5px;background:#fff}
   .btn-menu{display:inline-flex}
   .topo{padding:12px 16px;gap:10px}
   .topo h1{font-size:18px}
-  .busca{display:none}
   .usuario-chip .nm{display:none}
   .conteudo{padding:16px 14px 60px}
   .g2,.g3{grid-template-columns:1fr}
@@ -404,16 +398,11 @@ table.t{width:100%;border-collapse:collapse;font-size:13.5px;background:#fff}
       <b id="latEstoque">—</b> <span id="latSelo"></span>
       <div class="nivel"><i id="latNivel" style="width:0"></i></div>
     </div>
-    <div class="lateral-rodape">Água mineral · versão <span id="versao"></span></div>
   </aside>
   <div class="principal">
     <header class="topo">
       <button class="btn-menu" id="btnMenu" aria-label="Menu"><svg class="i" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
       <h1 id="titulo">Painel</h1>
-      <div class="busca">
-        <svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>
-        <input id="buscaRapida" placeholder="Pesquisa rápida: setor, pessoa, fornecedor, nº...">
-      </div>
       <div class="usuario-chip" title="Quem está usando">
         <span class="nm">Usando: <b id="nomeUsuario">—</b></span>
         <button class="btn peq" id="btnTrocar">Trocar</button>
@@ -440,7 +429,7 @@ const CONFIG = {
   SCHEMA: 'agua',
   DOMINIO_LOGIN: 'estoque.local'
 };
-const APP_VERSAO = '202612171702';
+const APP_VERSAO = '202612180856';
 const CAPACIDADE_REF = 100; // referência visual do nível (barra), não é limite
 
 /* ---------- utilidades ---------- */
@@ -1184,7 +1173,7 @@ RENDER.setores = c => {
   const mes = new Map(consumoPorSetor(iniM, fimM).map(r => [r.id, r.qtd]));
   const total = new Map(consumoPorSetor().map(r => [r.id, r.qtd]));
   c.innerHTML = `<div class="cartao"><h3>${ico('setores')} Setores da empresa <small><button class="btn prim" id="btnNovoSetor">${ico('mais')} Novo setor</button></small></h3>
-    <div class="filtros"><div class="f"><label>Buscar</label><input id="setBusca" placeholder="Nome, código, responsável"></div>
+    <div class="filtros"><div class="f"><label>Buscar</label><input id="setBusca" placeholder="Nome ou responsável"></div>
       <div class="f"><label>Status</label><select id="setStatus"><option value="">Todos</option><option value="1">Ativos</option><option value="0">Inativos</option></select></div></div>
     <div id="tabSet"></div></div>`;
   const desenhar = () => {
@@ -1619,7 +1608,6 @@ async function perguntarUsuario(forcar = false) {
 function aplicarUsuario(nome) {
   S.usuario = nome;
   $('#nomeUsuario').textContent = nome;
-  $('.busca').classList.toggle('oculto', !podeVer('historico'));
   $('#btnConfig').classList.toggle('oculto', !podeVer('config'));
   montarMenu();
 }
@@ -1641,7 +1629,6 @@ async function entrarNoApp() {
   ir();
 }
 async function iniciar() {
-  $('#versao').textContent = APP_VERSAO;
   montarBolhas();
   if (!window.supabase) { $('#loginErro').textContent = 'Não foi possível carregar os componentes. Verifique a internet.'; $('#loginErro').classList.remove('oculto'); return; }
   sb = supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY, {db: {schema: CONFIG.SCHEMA}, auth: {persistSession: true, storageKey: 'agua-auth'}});
@@ -1663,7 +1650,6 @@ async function iniciar() {
     $('#lateral').classList.add('aberta');
     const k = document.createElement('div'); k.className = 'cortina'; k.onclick = () => { $('#lateral').classList.remove('aberta'); k.remove(); }; document.body.appendChild(k);
   };
-  $('#buscaRapida').addEventListener('keydown', e => { if (e.key === 'Enter') { buscaInicial = e.target.value.trim(); e.target.value = ''; if (location.hash === '#historico') ir(); else location.hash = '#historico'; } });
   window.addEventListener('hashchange', ir);
   // atualização automática dos dados (indicadores "em tempo real")
   setInterval(() => { if (S.carregado && !document.hidden && !$('.fundo-modal') && !$('#assTela') && !['entrada', 'saida'].includes(telaAtual)) recarregar(); }, 60000);
