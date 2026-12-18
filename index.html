@@ -429,7 +429,7 @@ const CONFIG = {
   SCHEMA: 'agua',
   DOMINIO_LOGIN: 'estoque.local'
 };
-const APP_VERSAO = '202612180901';
+const APP_VERSAO = '202612180923';
 const CAPACIDADE_REF = 100; // referência visual do nível (barra), não é limite
 
 /* ---------- utilidades ---------- */
@@ -747,6 +747,8 @@ const TELAS = [
   {id:'historico', nome:'Histórico', ico:'historico'},
   {id:'config', nome:'Configurações', ico:'engrenagem', menu:false}   // abre pela engrenagem do topo
 ];
+/* Fornecedor único das entregas (pedido do Jean, 18/12). */
+const FORNECEDOR_FIXO = 'Água é Vida (Márcio)';
 /* Quem pode usar o sistema. telas:null = todas; IPAD fica só com Entrada e Saída. */
 const USUARIOS = [
   {nome:'Felipe Galvão', telas:null},
@@ -916,15 +918,13 @@ function graficoMeses(id, n, setorId) {
 
 /* ---------- ENTRADA ---------- */
 RENDER.entrada = c => {
-  const fornecedores = [...new Set(S.movs.filter(m => m.fornecedor).map(m => m.fornecedor))];
-  const ultimoForn = S.movs.find(m => m.tipo === 'entrada')?.fornecedor || '';
   const preco = +S.cfg.preco_unitario;
   c.innerHTML = `
   <div class="cartao"><h3>${ico('caminhao')} Recebimento do fornecedor</h3>
     <form class="form" id="fE" autocomplete="off">
       <div class="f s3"><label>Data do recebimento <em>*</em></label><input type="date" name="data" value="${hoje()}" max="${hoje()}" required></div>
       <div class="f s3"><label>Horário da entrega <em>*</em></label><input type="time" name="hora" value="${agoraHM()}" required></div>
-      <div class="f s6"><label>Fornecedor <em>*</em></label><input name="fornecedor" list="dlForn" value="${esc(ultimoForn)}" required placeholder="Nome do fornecedor"><datalist id="dlForn">${fornecedores.map(f => `<option value="${esc(f)}">`).join('')}</datalist></div>
+      <div class="f s6"><label>Fornecedor <em>*</em></label><input name="fornecedor" readonly value="${esc(FORNECEDOR_FIXO)}"><span class="ajuda">Fornecedor fixo</span></div>
       <div class="f s6"><label>Nome do entregador <em>*</em></label><input name="entregador" required placeholder="Quem entregou a água"></div>
       <div class="f s6"><label>Colaborador que recebeu <em>*</em></label><input name="recebedor" value="${perfil()?.telas ? '' : esc(S.usuario)}" required placeholder="Quem conferiu e recebeu"></div>
       <div class="f s3"><label>Quantidade entregue <em>*</em></label><input type="number" name="quantidade" min="1" step="1" inputmode="numeric" required placeholder="0"></div>
